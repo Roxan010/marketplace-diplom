@@ -1,0 +1,178 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <title>Панель администратора</title>
+    <style>
+        body { font-family: 'Segoe UI', sans-serif; background: #1e1e24; color: #f4f4f7; margin: 0; padding: 20px; }
+        .admin-container { max-width: 1000px; margin: 0 auto; }
+        h1, h2 { color: #005bff; }
+        
+        .login-box { background: #2a2a35; padding: 30px; border-radius: 12px; width: 320px; margin: 100px auto; box-shadow: 0 4px 15px rgba(0,0,0,0.5); text-align: center; }
+        .login-box input { width: 100%; padding: 10px; margin: 10px 0; box-sizing: border-box; background: #1e1e24; border: 1px solid #444; color: white; border-radius: 6px; }
+        .btn { background: #005bff; color: white; border: none; padding: 12px 20px; border-radius: 6px; cursor: pointer; width: 100%; font-weight: bold; }
+        .btn:hover { background: #0045c7; }
+        
+        #admin-panel { display: none; }
+        .grid-panel { display: grid; grid-template-columns: 1fr 1fr; gap: 30px; margin-top: 20px; }
+        .card { background: #2a2a35; padding: 20px; border-radius: 12px; box-shadow: 0 4px 10px rgba(0,0,0,0.3); }
+        
+        .card input, .card textarea { width: 100%; padding: 10px; margin: 8px 0; box-sizing: border-box; background: #1e1e24; border: 1px solid #444; color: white; border-radius: 6px; }
+        .card textarea { height: 80px; resize: none; }
+        
+        table { width: 100%; border-collapse: collapse; margin-top: 15px; font-size: 14px; }
+        th, td { padding: 10px; text-align: left; border-bottom: 1px solid #444; }
+        th { background: #1e1e24; color: #005bff; }
+        .btn-refresh { background: #28a745; margin-bottom: 10px; width: auto; }
+        .btn-refresh:hover { background: #218838; }
+    </style>
+</head>
+<body>
+
+    <div class="admin-container">
+        <div id="login-form" class="login-box">
+            <h2>Вход в панель</h2>
+            <input type="text" id="username" placeholder="Логин">
+            <input type="password" id="password" placeholder="Пароль">
+            <button class="btn" onclick="login()">Войти</button>
+        </div>
+
+        <div id="admin-panel">
+            <h1>Панель управления маркетплейсом</h1>
+            <hr style="border-color: #444;">
+            
+            <div class="grid-panel">
+                <div class="card">
+                    <h2>Добавить товар на витрину</h2>
+                    <input type="text" id="p-name" placeholder="Название товара">
+                    <textarea id="p-desc" placeholder="Описание товара"></textarea>
+                    <input type="number" id="p-price" placeholder="Цена (руб.)">
+                    <input type="number" id="p-stock" placeholder="Количество на складе">
+                    <button class="btn" onclick="addProduct()">Опубликовать товар</button>
+                </div>
+
+                <div class="card">
+                    <div style="display: flex; justify-content: space-between; align-items: center;">
+                        <h2>Журнал действий (Логи)</h2>
+                        <button class="btn btn-refresh" onclick="loadLogs()">Обновить логи</button>
+                    </div>
+                    <div style="max-height: 300px; overflow-y: auto;">
+                        <table>
+                            <thead>
+                                <tr>
+                                    <th>Время</th>
+                                    <th>Действие</th>
+                                    <th>Детали</th>
+                                </tr>
+                            </thead>
+                            <tbody id="logs-tbody">
+                                <tr>
+                                    <td colspan="3" style="text-align: center; color: #888;">Нажмите «Обновить логи»</td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        let adminToken = '';
+
+        async function login() {
+            const user = document.getElementById('username').value;
+            const pass = document.getElementById('password').value;
+
+            try {
+                const response = await fetch('/api/auth/login', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ login: user, password: pass })
+                });
+
+                const data = await response.json();
+
+                if (response.ok && data.success) {
+                    adminToken = data.token;
+                    document.getElementById('login-form').style.display = 'none';
+                    document.getElementById('admin-panel').style.display = 'block';
+                    loadLogs(); 
+                } else {
+                    alert(data.message || 'Ошибка авторизации');
+                }
+            } catch (err) {
+                alert('Нет связи с сервером');
+            }
+        }
+
+        async function addProduct() {
+            const name = document.getElementById('p-name').value.trim();
+            const description = document.getElementById('p-desc').value.trim();
+            const price = document.getElementById('p-price').value;
+            const stock = document.getElementById('p-stock').value;
+
+            if (!name || !price || !stock) {
+                alert('Заполните обязательные поля (Название, Цена, Количество)!');
+                return;
+            }
+            try {
+                const response = await fetch('/api/admin/products', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ token: adminToken, name, description, price, stock })
+                });
+
+                const data = await response.json();
+
+                if (response.ok && data.success) {
+                    alert('Товар успешно добавлен в базу данных!');
+                    document.getElementById('p-name').value = '';
+                    document.getElementById('p-desc').value = '';
+                    document.getElementById('p-price').value = '';
+                    document.getElementById('p-stock').value = '';
+                    loadLogs(); 
+                } else {
+                    alert('Ошибка добавления: ' + data.message);
+                }
+            } catch (err) {
+                alert('Ошибка сети при добавлении товара');
+            }
+        }
+
+        async function loadLogs() {
+            if (!adminToken) return;
+            
+            try {
+                const response = await fetch(`/api/admin/logs?token=${adminToken}`);
+                const logs = await response.json();
+                
+                const tbody = document.getElementById('logs-tbody');
+                tbody.innerHTML = '';
+
+                if (!Array.isArray(logs)) {
+                    tbody.innerHTML = `<tr><td colspan="3" style="color:red; text-align:center;">Ошибка: ${logs.message || 'Некорректный ответ'}</td></tr>`;
+                    return;
+                }
+
+                if (logs.length === 0) {
+                    tbody.innerHTML = `<tr><td colspan="3" style="text-align:center; color:#888;">Журнал логов пуст</td></tr>`;
+                    return;
+                }
+
+                logs.forEach(log => {
+                    tbody.innerHTML += `
+                        <tr>
+                            <td>${log.timestamp}</td>
+                            <td style="color:#005bff">${log.action}</td>
+                            <td>${log.details}</td>
+                        </tr>
+                    `;
+                });
+            } catch (err) {
+                console.error('Ошибка логов:', err);
+            }
+        }
+    </script>
+</body>
+</html>
